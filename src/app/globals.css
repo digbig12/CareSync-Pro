@@ -1,0 +1,124 @@
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Outfit:wght@300;400;500;600;700;800&display=swap');
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --font-inter: 'Inter', sans-serif;
+  --font-outfit: 'Outfit', sans-serif;
+}
+
+html {
+  scroll-behavior: smooth;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+body {
+  font-family: var(--font-inter);
+  background-color: #f8fafc;
+  color: #0f172a;
+  overflow-x: hidden;
+}
+
+/* Glassmorphism Utilities */
+.glass-card {
+  background: rgba(255, 255, 255, 0.7);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 1px solid rgba(255, 255, 255, 0.3);
+  box-shadow: 0 8px 32px 0 rgba(31, 38, 135, 0.06);
+}
+
+.glass-navbar {
+  background: rgba(255, 255, 255, 0.8);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border-bottom: 1px solid rgba(241, 245, 249, 1);
+}
+
+/* Dark Mode styling placeholder */
+.dark body {
+  background-color: #0B1120;
+  color: #f1f5f9;
+}
+
+.dark .glass-card {
+  background: rgba(30, 41, 59, 0.7);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  box-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.3);
+}
+
+.dark .glass-navbar {
+  background: rgba(11, 17, 32, 0.8);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+}
+
+/* Fancy Button Micro-interactions */
+.btn-premium {
+  position: relative;
+  overflow: hidden;
+  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.btn-premium::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 300%;
+  height: 300%;
+  background: rgba(255, 255, 255, 0.1);
+  transition: all 0.5s ease;
+  border-radius: 50%;
+  z-index: 0;
+  transform: translate(-50%, -50%) scale(0);
+}
+
+.btn-premium:hover::after {
+  transform: translate(-50%, -50%) scale(1);
+}
+
+.text-gradient {
+  background: linear-gradient(135deg, #0ea5e9 0%, #0284c7 50%, #0369a1 100%);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+
+.text-gradient-emerald {
+  background: linear-gradient(135deg, #10b981 0%, #059669 100%);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+
+/* Smooth Glow animations */
+@keyframes pulse-slow {
+  0%, 100% { opacity: 0.8; filter: blur(80px); }
+  50% { opacity: 0.4; filter: blur(120px); }
+}
+
+.animate-pulse-slow {
+  animation: pulse-slow 10s infinite cubic-bezier(0.4, 0, 0.6, 1);
+}
+
+/* --- 🎛️ ULTRA-PREMIUM GLOBAL THEME SYSTEM (CLINICAL LIGHT OVERLAY) --- */
+/* Seamless mathematical conversion from Futuristic Dark to Sterile Medical Light Mode */
+[data-theme="light"] {
+  filter: invert(0.92) hue-rotate(180deg) brightness(1.05);
+  background-color: #ffffff;
+}
+
+/* Apply reverse matrix to ensure critical visual assets remain in true-color spectrum */
+[data-theme="light"] img,
+[data-theme="light"] video,
+[data-theme="light"] canvas,
+[data-theme="light"] iframe,
+[data-theme="light"] .no-invert {
+  filter: invert(1) hue-rotate(180deg) brightness(0.95) !important;
+}
+
+/* Transition transitions smoothly for absolute high fidelity UX */
+html, body, [data-theme="light"] {
+  transition: filter 0.4s cubic-bezier(0.4, 0, 0.2, 1), background-color 0.4s ease;
+}

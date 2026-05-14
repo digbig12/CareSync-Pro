@@ -1,0 +1,50 @@
+version: "3.8"
+
+services:
+  # Next.js Front/Back API Service Node
+  caresync-app:
+    container_name: caresync-healthcare-service
+    build:
+      context: .
+      dockerfile: Dockerfile
+    restart: always
+    ports:
+      - "3000:3000"
+    depends_on:
+      - caresync-db
+      - caresync-cache
+    environment:
+      - DATABASE_URL=postgresql://healthcare_admin:secure_pass_2026@caresync-db:5432/caresync_prod?schema=public
+      - REDIS_URL=redis://caresync-cache:6379
+      - JWT_SECRET=caresync-pro-enterprise-ultra-secure-key-2026
+      - NODE_ENV=production
+
+  # Primary PostgreSQL Relational Database Server
+  caresync-db:
+    image: postgres:15-alpine
+    container_name: caresync-postgres-server
+    restart: always
+    environment:
+      POSTGRES_USER: healthcare_admin
+      POSTGRES_PASSWORD: secure_pass_2026
+      POSTGRES_DB: caresync_prod
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    ports:
+      - "5432:5432"
+
+  # Redis Cache for Session Handling & IoT Streams
+  caresync-cache:
+    image: redis:7-alpine
+    container_name: caresync-redis-cache
+    restart: always
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_cache:/data
+
+volumes:
+  postgres_data:
+    driver: local
+  redis_cache:
+    driver: local

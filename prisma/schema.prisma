@@ -1,0 +1,192 @@
+// This is your extended enterprise Prisma schema file,
+// configured for robust, relational medical records tracking.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum UserRole {
+  SUPER_ADMIN
+  DOCTOR
+  NURSE
+  RECEPTIONIST
+  PHARMACIST
+  LAB_TECH
+  PATIENT
+  BILLING
+  EMERGENCY_OPERATOR
+}
+
+model User {
+  id           String    @id @default(cuid())
+  name         String
+  email        String    @unique
+  passwordHash String
+  role         UserRole  @default(PATIENT)
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+  doctor       Doctor?
+  patient      Patient?
+}
+
+model Patient {
+  id             String        @id @default(cuid())
+  userId         String?       @unique
+  user           User?         @relation(fields: [userId], references: [id], onDelete: SetNull)
+  name           String
+  email          String?       @unique
+  phone          String
+  dateOfBirth    DateTime
+  gender         String
+  bloodGroup     String?
+  address        String?
+  medicalHistory String?       // Long-form clinical history summary
+  createdAt      DateTime      @default(now())
+  updatedAt      DateTime      @updatedAt
+  appointments   Appointment[]
+  vitals         Vitals[]
+  prescriptions  Prescription[]
+  labTests       LabTest[]
+  invoices       Invoice[]
+}
+
+model Doctor {
+  id             String        @id @default(cuid())
+  userId         String        @unique
+  user           User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  specialty      String
+  licenseNumber  String        @unique
+  experience     Int           // Years
+  isAvailable    Boolean       @default(true)
+  appointments   Appointment[]
+  prescriptions  Prescription[]
+}
+
+model Appointment {
+  id          String   @id @default(cuid())
+  tokenNumber Int      // Used for OPD Queue tracking
+  date        DateTime
+  status      String   @default("PENDING") // PENDING, CONFIRMED, COMPLETED, CANCELLED
+  reason      String?
+  notes       String?
+  type        String   @default("OPD") // OPD or Telehealth
+  patientId   String
+  patient     Patient  @relation(fields: [patientId], references: [id], onDelete: Cascade)
+  doctorId    String?  
+  doctor      Doctor?  @relation(fields: [doctorId], references: [id], onDelete: SetNull)
+  doctorName  String?  // Redundant denormalized cache for fast reads
+  createdAt   DateTime @default(now())
+}
+
+model Vitals {
+  id             String   @id @default(cuid())
+  bpSys          Int      // Systolic BP
+  bpDia          Int      // Diastolic BP
+  heartRate      Int      // BPM
+  temperature    Float    // Celsius
+  spo2           Int      // SpO2 %
+  recordedAt     DateTime @default(now())
+  patientId      String
+  patient        Patient  @relation(fields: [patientId], references: [id], onDelete: Cascade)
+}
+
+model AuditLog {
+  id        String   @id @default(cuid())
+  userId    String
+  action    String
+  resource  String
+  oldValue  String?  @db.Text
+  newValue  String?  @db.Text
+  ipAddress String?
+  timestamp DateTime @default(now())
+}
+
+// --- PHARMACY MODULE MODELS ---
+model InventoryItem {
+  id          String   @id @default(cuid())
+  name        String
+  sku         String   @unique
+  category    String   // Capsule, Syrup, Injectable, Equipment
+  stock       Int
+  unit        String   // e.g. "box", "vial"
+  price       Float
+  expiryDate  DateTime
+  location    String?  // Shelf A1, Row B, etc
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+model Prescription {
+  id           String   @id @default(cuid())
+  patientId    String
+  patient      Patient  @relation(fields: [patientId], references: [id], onDelete: Cascade)
+  doctorId     String
+  doctor       Doctor   @relation(fields: [doctorId], references: [id], onDelete: Cascade)
+  medications  String   @db.Text // HSL/JSON format for meds & instructions
+  diagnoses    String?  @db.Text
+  isDispensed  Boolean  @default(false)
+  dispensedAt  DateTime?
+  createdAt    DateTime @default(now())
+}
+
+// --- LABORATORY & IMAGING MODELS ---
+model LabTest {
+  id          String    @id @default(cuid())
+  patientId   String
+  patient     Patient   @relation(fields: [patientId], references: [id], onDelete: Cascade)
+  testName    String    // e.g. Complete Blood Count, MRI Scan
+  category    String    // HEMATOLOGY, RADIOLOGY, BIOCHEMISTRY
+  status      String    @default("PENDING") // PENDING, SAMPLE_COLLECTED, ANALYZING, COMPLETED
+  imageUrl    String?   // Simulated PACS / S3 DICOM URL
+  aiSummary   String?   @db.Text // ML summary notes
+  results     String?   @db.Text // Numerical results JSON
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+}
+
+// --- BILLING & FINANCIALS MODELS ---
+model Invoice {
+  id               String    @id @default(cuid())
+  patientId        String
+  patient          Patient   @relation(fields: [patientId], references: [id], onDelete: Cascade)
+  amount           Float
+  tax              Float     @default(0.0)
+  status           String    @default("UNPAID") // UNPAID, PAID, PARTIAL, OVERDUE
+  insuranceStatus  String?   // NONE, PENDING_CLAIM, CLAIMED, REJECTED
+  claimAmount      Float?
+  createdAt        DateTime  @default(now())
+  paidAt           DateTime?
+}
+
+// --- EMERGENCY & AMBULANCE TRACKING ---
+model Ambulance {
+  id              String    @id @default(cuid())
+  vehicleNumber   String    @unique
+  driverName      String
+  driverPhone     String
+  status          String    @default("AVAILABLE") // AVAILABLE, EN_ROUTE, BUSY, MAINTENANCE
+  currentLat      Float?
+  currentLng      Float?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+  activeAlerts    EmergencyAlert[]
+}
+
+model EmergencyAlert {
+  id            String      @id @default(cuid())
+  callerName    String
+  callerPhone   String
+  incidentType  String      // ACCIDENT, HEART_ATTACK, TRAUMA, etc
+  severity      String      @default("CRITICAL") // STABLE, SERIOUS, CRITICAL
+  latitude      Float
+  longitude     Float
+  status        String      @default("DISPATCHING") // DISPATCHING, IN_TRANSIT, RESOLVED
+  ambulanceId   String?
+  ambulance     Ambulance?  @relation(fields: [ambulanceId], references: [id], onDelete: SetNull)
+  createdAt     DateTime    @default(now())
+}

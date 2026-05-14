@@ -1,0 +1,82 @@
+name: CareSync Continuous Delivery Engine
+
+on:
+  push:
+    branches: [ "main", "master" ]
+  pull_request:
+    branches: [ "main" ]
+
+jobs:
+  # --- Job 1: Compile, Audit, and TypeScript Lints ---
+  quality-gate:
+    runs-on: ubuntu-latest
+    
+    steps:
+    - name: Checkout Repository Source
+      uses: actions/checkout@v3
+
+    - name: Bootstrap Node.js Runtime
+      uses: actions/setup-node@v3
+      with:
+        node-version: 18
+        cache: 'npm'
+
+    - name: Synchronize Project Dependencies
+      run: npm ci
+
+    - name: Enforce Prisma Generator Compilation
+      run: npx prisma generate
+
+    - name: Execute Next.js Core Application Linting
+      run: npm run lint
+
+    - name: Complete Production TypeScript Compilation Dry-Run
+      run: npm run build
+      env:
+        NEXT_TELEMETRY_DISABLED: 1
+
+  # --- Job 2: Container Orchestration & Cloud Deployment Simulation ---
+  containerize-and-release:
+    needs: quality-gate
+    runs-on: ubuntu-latest
+    if: github.event_name == 'push'
+    
+    steps:
+    - name: Checkout Source Code
+      uses: actions/checkout@v3
+
+    - name: Setup Multi-Platform QEMU Emulation
+      uses: docker/setup-qemu-action@v2
+
+    - name: Initialize Docker Buildx Engine
+      uses: docker/setup-buildx-action@v2
+
+    - name: Secure Authenticate to Enterprise Container Hub
+      uses: docker/login-action@v2
+      with:
+        registry: registry.caresync.in
+        username: ${{ secrets.REGISTRY_USERNAME }}
+        password: ${{ secrets.REGISTRY_TOKEN }}
+
+    - name: Multi-Stage Build and Push Enterprise Docker Image
+      uses: docker/build-push-action@v4
+      with:
+        context: .
+        file: ./Dockerfile
+        push: true
+        tags: |
+          registry.caresync.in/production/caresync-app:latest
+          registry.caresync.in/production/caresync-app:${{ github.sha }}
+        cache-from: type=gha
+        cache-to: type=gha,mode=max
+
+    - name: Configure AWS / EKS Kubernetes Context
+      uses: azure/k8s-set-context@v3
+      with:
+        method: kubeconfig
+        kubeconfig: ${{ secrets.KUBE_CONFIG_DATA }}
+
+    - name: Inject Secure ConfigSecrets & Rollout Cluster Updates
+      run: |
+        kubectl set image deployment/caresync-deployment caresync-node=registry.caresync.in/production/caresync-app:${{ github.sha }} -n production
+        kubectl rollout status deployment/caresync-deployment -n production
